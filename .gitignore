@@ -1,0 +1,52 @@
+# ─── Environment & Secrets ───
+.env
+.env.local
+.env.production
+credentials.json
+token.json
+client_secret*.json
+
+# ─── Python ───
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# ─── Generated Files ───
+generated_audio/
+conversations/
+*.wav
+*.mp3
+*.mp4
+*.webm
+
+# ─── Text Artifacts ───
+assistant_output.wav
+assistant_script_output.txt
+conversation_history.txt
+user_query_transcription.txt
+user_input.wav
+out.wav
+
+# ─── IDE ───
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ─── Node (if used) ───
+node_modules/
+package-lock.json
+
+# ─── Logs ───
+*.log
+npm-debug.log*

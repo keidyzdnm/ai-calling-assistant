@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NovaVoice — Real-Time Voice AI Agent</title>
+    <meta name="description" content="Real-time voice AI agent powered by Gemini 2.5 Flash with conversation memory, function calling, and interrupt support.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- Ambient Background -->
+    <div class="ambient-bg" id="ambientBg">
+        <div class="gradient-orb gradient-orb-1"></div>
+        <div class="gradient-orb gradient-orb-2"></div>
+        <div class="gradient-orb gradient-orb-3"></div>
+        <div class="grid-overlay"></div>
+    </div>
+
+    <main class="app-shell">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-group">
+                    <div class="logo-icon">
+                        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                            <circle cx="14" cy="14" r="12" stroke="url(#logoGrad)" stroke-width="2.5"/>
+                            <circle cx="14" cy="14" r="5" fill="url(#logoGrad)"/>
+                            <defs>
+                                <linearGradient id="logoGrad" x1="0" y1="0" x2="28" y2="28">
+                                    <stop stop-color="#818cf8"/>
+                                    <stop offset="1" stop-color="#34d399"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <h1 class="logo-text">Nova<span>Voice</span></h1>
+                </div>
+                <p class="logo-sub">Gemini 2.5 Flash · Real-Time Voice AI</p>
+            </div>
+
+            <!-- Script Selector -->
+            <div class="sidebar-section">
+                <h3 class="section-label">Agent Script</h3>
+                <div id="scriptSelector" class="script-cards"></div>
+            </div>
+
+            <!-- Session Info -->
+            <div class="sidebar-section">
+                <h3 class="section-label">Session</h3>
+                <div class="session-info" id="sessionInfo">
+                    <div class="info-row">
+                        <span class="info-label">Status</span>
+                        <span class="info-value" id="sessionStatus">
+                            <span class="status-dot offline"></span>Disconnected
+                        </span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Turns</span>
+                        <span class="info-value" id="turnCount">0</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Session ID</span>
+                        <span class="info-value mono" id="sessionId">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Past Sessions -->
+            <div class="sidebar-section flex-grow">
+                <h3 class="section-label">History</h3>
+                <div id="pastSessions" class="past-sessions"></div>
+            </div>
+
+            <div class="sidebar-footer">
+                <button class="btn-outline" id="newSessionBtn">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                    New Session
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <section class="main-content">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <button class="btn-icon" id="sidebarToggle" aria-label="Toggle sidebar">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <div class="agent-badge" id="agentBadge">
+                    <span class="agent-icon">🤖</span>
+                    <span class="agent-name">General Voice Assistant</span>
+                </div>
+                <div class="top-actions">
+                    <button class="btn-ghost" id="clearChatBtn" title="Clear chat">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M5.33 4V2.67a1.33 1.33 0 011.34-1.34h2.66a1.33 1.33 0 011.34 1.34V4m2 0v9.33a1.33 1.33 0 01-1.34 1.34H4.67a1.33 1.33 0 01-1.34-1.34V4h9.34z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Conversation Area -->
+            <div class="conversation-area" id="conversationArea">
+                <div class="conversation-scroll" id="conversationScroll">
+                    <!-- Welcome message -->
+                    <div class="welcome-state" id="welcomeState">
+                        <div class="welcome-orb-wrapper">
+                            <div class="welcome-orb"></div>
+                        </div>
+                        <h2>Ready to Assist</h2>
+                        <p>Click the microphone to start a voice conversation, or type a message below.</p>
+                        <div class="feature-chips">
+                            <span class="chip">🎙️ Voice In/Out</span>
+                            <span class="chip">🧠 Memory</span>
+                            <span class="chip">📅 Calendar Booking</span>
+                            <span class="chip">⚡ Real-Time</span>
+                        </div>
+                    </div>
+                    <!-- Messages will be injected here -->
+                </div>
+            </div>
+
+            <!-- Voice Control Bar -->
+            <div class="control-bar">
+                <!-- Waveform Visualizer -->
+                <div class="waveform-container" id="waveformContainer">
+                    <canvas id="waveformCanvas" width="600" height="60"></canvas>
+                </div>
+
+                <!-- Status Pill -->
+                <div class="status-pill" id="statusPill">
+                    <div class="status-pulse"></div>
+                    <span id="statusLabel">Ready</span>
+                </div>
+
+                <!-- Controls -->
+                <div class="control-row">
+                    <div class="text-input-wrapper">
+                        <input type="text" id="textInput" class="text-input" placeholder="Type a message..." autocomplete="off">
+                        <button class="btn-send" id="sendTextBtn" title="Send text">
+                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M16.5 1.5L8.25 9.75M16.5 1.5l-5.25 15-3-6.75L1.5 6.75l15-5.25z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+
+                    <button class="mic-btn" id="micBtn" aria-label="Toggle microphone">
+                        <div class="mic-btn-inner">
+                            <svg class="mic-icon" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" fill="currentColor"/>
+                                <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                            <svg class="stop-icon hidden" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>
+                            </svg>
+                        </div>
+                        <div class="mic-ring"></div>
+                        <div class="mic-ring mic-ring-2"></div>
+                    </button>
+
+                    <button class="interrupt-btn hidden" id="interruptBtn" title="Interrupt AI" aria-label="Interrupt">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>

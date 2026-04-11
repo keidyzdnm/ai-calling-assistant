@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovaVoice — Real-Time Voice AI Agent</title>
+<meta name="description" content="Zero-latency voice AI agent powered by Gemini Live API with native audio, function calling, and interrupt support.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg: #09090b; --bg2: #111114; --bg3: #18181b; --bg4: #1e1e23;
+    --glass: rgba(255,255,255,0.03); --glass-h: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.06); --border2: rgba(255,255,255,0.1); --border-a: rgba(129,140,248,0.3);
+    --t1: #fafafa; --t2: rgba(255,255,255,0.6); --t3: rgba(255,255,255,0.35);
+    --indigo: #818cf8; --violet: #a78bfa; --emerald: #34d399; --cyan: #22d3ee;
+    --rose: #fb7185; --amber: #fbbf24;
+    --grad: linear-gradient(135deg,#818cf8,#34d399);
+    --grad-rec: linear-gradient(135deg,#fb7185,#fbbf24);
+    --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-full: 9999px;
+    --font: 'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    --fast: 150ms cubic-bezier(0.4,0,0.2,1); --base: 250ms cubic-bezier(0.4,0,0.2,1);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{font-size:16px;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);background:var(--bg);color:var(--t1);min-height:100vh;overflow:hidden}
+
+.ambient{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.g-orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.12;transition:opacity 1s}
+.g1{width:600px;height:600px;background:var(--indigo);top:-200px;right:-100px;animation:f1 20s ease-in-out infinite}
+.g2{width:500px;height:500px;background:var(--emerald);bottom:-150px;left:-100px;animation:f2 25s ease-in-out infinite}
+.g3{width:400px;height:400px;background:var(--violet);top:50%;left:40%;animation:f3 18s ease-in-out infinite}
+.grid-ov{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.015) 1px,transparent 1px);background-size:60px 60px}
+body.recording .g1{background:var(--rose);opacity:.25} body.recording .g2{background:var(--amber);opacity:.2}
+body.speaking .g1{background:var(--emerald);opacity:.2} body.speaking .g3{background:var(--cyan);opacity:.2}
+@keyframes f1{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(-40px,60px) scale(1.1)}66%{transform:translate(30px,-40px) scale(.95)}}
+@keyframes f2{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(50px,-30px) scale(1.05)}66%{transform:translate(-30px,50px) scale(.9)}}
+@keyframes f3{0%,100%{transform:translate(0,0)}50%{transform:translate(-60px,40px)}}
+
+.app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh;width:100vw;max-width:800px;margin:0 auto}
+
+.top{display:flex;align-items:center;padding:14px 20px;gap:12px;border-bottom:1px solid var(--border);background:rgba(17,17,20,0.8);backdrop-filter:blur(12px)}
+.logo{font-size:1.2rem;font-weight:700;letter-spacing:-0.5px}
+.logo span{background:var(--grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.conn-dot{width:8px;height:8px;border-radius:50%;background:var(--t3);margin-left:auto;transition:background .3s}
+.conn-dot.on{background:var(--emerald);box-shadow:0 0 10px var(--emerald)}
+.conn-dot.err{background:var(--rose);box-shadow:0 0 10px var(--rose)}
+
+.api-row{display:flex;align-items:center;gap:8px;padding:8px 20px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.api-row label{font-size:.7rem;color:var(--t3);text-transform:uppercase;letter-spacing:1px;font-weight:600;white-space:nowrap}
+.api-input{flex:1;padding:6px 10px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--bg3);color:var(--t1);font-family:monospace;font-size:.75rem;outline:none}
+.api-input:focus{border-color:var(--border-a)}
+
+.script-row{display:flex;align-items:center;gap:8px;padding:8px 20px;background:var(--bg2);border-bottom:1px solid var(--border);flex-wrap:wrap}
+.script-btn{padding:6px 14px;border-radius:var(--r-full);border:1px solid var(--border);background:transparent;color:var(--t2);font-family:var(--font);font-size:.72rem;font-weight:500;cursor:pointer;transition:all var(--fast)}
+.script-btn:hover{background:var(--glass-h);color:var(--t1)}
+.script-btn.active{background:rgba(129,140,248,.1);border-color:var(--border-a);color:var(--indigo)}
+.sys-toggle{margin-left:auto;padding:5px 12px;border-radius:var(--r-sm);border:1px solid var(--border);background:transparent;color:var(--t3);font-family:var(--font);font-size:.68rem;cursor:pointer;transition:all var(--fast)}
+.sys-toggle:hover{color:var(--t2);border-color:var(--border2)}
+.sys-toggle.open{color:var(--indigo);border-color:var(--border-a)}
+
+.sys-editor{display:none;padding:8px 20px 12px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.sys-editor.visible{display:block}
+.sys-editor textarea{width:100%;height:80px;padding:10px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--bg3);color:var(--t1);font-family:var(--font);font-size:.8rem;line-height:1.4;resize:vertical;outline:none}
+.sys-editor textarea:focus{border-color:var(--border-a)}
+
+.chat{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px;flex:1;animation:fadeIn .6s ease;gap:12px}
+.welcome.hidden{display:none}
+.w-orb{width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.15),rgba(129,140,248,.3),rgba(52,211,153,.15),rgba(0,0,0,.4));box-shadow:0 0 60px rgba(129,140,248,.15),inset -8px -8px 16px rgba(0,0,0,.3);animation:ob 6s ease-in-out infinite}
+@keyframes ob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.03)}}
+.welcome h2{font-size:1.3rem;font-weight:700}
+.welcome p{font-size:.82rem;color:var(--t3);max-width:380px;line-height:1.5}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px}
+.chip{padding:5px 12px;border-radius:var(--r-full);background:var(--glass);border:1px solid var(--border);font-size:.68rem;color:var(--t2);font-weight:500}
+
+.msg{display:flex;gap:10px;max-width:85%;animation:msgIn .3s ease forwards;opacity:0}
+.msg.user{align-self:flex-end;flex-direction:row-reverse}
+.msg.ai{align-self:flex-start}
+.msg.sys{align-self:center;max-width:70%}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.av{width:30px;height:30px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0;margin-top:2px}
+.ai .av{background:rgba(129,140,248,.12);border:1px solid rgba(129,140,248,.2)}
+.user .av{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.2)}
+.mc{display:flex;flex-direction:column;gap:3px}
+.meta{display:flex;align-items:center;gap:6px;padding:0 3px}
+.role{font-size:.65rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.user .role{color:var(--emerald)} .ai .role{color:var(--indigo)}
+.time{font-size:.58rem;color:var(--t3)}
+.bbl{padding:10px 14px;border-radius:var(--r-lg);font-size:.85rem;line-height:1.5;word-break:break-word}
+.user .bbl{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.12);border-bottom-right-radius:4px}
+.ai .bbl{background:var(--glass);border:1px solid var(--border);border-bottom-left-radius:4px}
+.sys .bbl{background:rgba(129,140,248,.06);border:1px solid rgba(129,140,248,.12);text-align:center;font-size:.75rem;color:var(--t2);padding:7px 14px;border-radius:var(--r-full)}
+.streaming-cursor::after{content:'▊';animation:blink .6s infinite;color:var(--indigo);margin-left:2px}
+
+.tool-card{padding:9px 13px;border-radius:var(--r-md);background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.15);border-left:3px solid var(--amber);display:flex;align-items:center;gap:10px;animation:msgIn .3s ease forwards;opacity:0;max-width:85%}
+.tool-icon{width:30px;height:30px;border-radius:var(--r-sm);background:rgba(251,191,36,.12);display:flex;align-items:center;justify-content:center;font-size:.85rem;flex-shrink:0}
+.tool-name{font-size:.72rem;font-weight:600;color:var(--amber)}
+.tool-args{font-size:.65rem;color:var(--t3);font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px}
+
+.typing{display:flex;gap:10px;align-items:center;animation:msgIn .3s ease forwards;opacity:0}
+.dots{display:flex;gap:4px;padding:12px 16px;border-radius:var(--r-lg);background:var(--glass);border:1px solid var(--border);border-bottom-left-radius:4px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--indigo);animation:bounce 1.2s infinite}
+.dot:nth-child(2){animation-delay:.15s}.dot:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+
+.ctrl{padding:10px 20px 18px;border-top:1px solid var(--border);background:rgba(17,17,20,.9);backdrop-filter:blur(16px);display:flex;flex-direction:column;align-items:center;gap:10px}
+.wave-wrap{width:100%;max-width:500px;height:36px;border-radius:var(--r-md);overflow:hidden;opacity:0;transform:scaleY(0);transition:all var(--base)}
+.wave-wrap.on{opacity:1;transform:scaleY(1)}
+#wave{width:100%;height:100%}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:4px 14px;border-radius:var(--r-full);background:var(--glass);border:1px solid var(--border);font-size:.7rem;font-weight:500;color:var(--t2);text-transform:uppercase;letter-spacing:1px;transition:all var(--base)}
+.pill.rec{background:rgba(251,113,133,.08);border-color:rgba(251,113,133,.2);color:var(--rose)}
+.pill.think{background:rgba(167,139,250,.08);border-color:rgba(167,139,250,.2);color:var(--violet)}
+.pill.speak{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.2);color:var(--emerald)}
+.pulse{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.6}
+.pill.rec .pulse,.pill.think .pulse{animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.row{display:flex;align-items:center;gap:10px;width:100%;max-width:500px}
+.ti-wrap{flex:1;position:relative;display:flex;align-items:center}
+.ti{width:100%;padding:10px 40px 10px 14px;border-radius:var(--r-lg);border:1px solid var(--border);background:var(--bg3);color:var(--t1);font-family:var(--font);font-size:.85rem;outline:none;transition:all var(--fast)}
+.ti::placeholder{color:var(--t3)}.ti:focus{border-color:var(--border-a);box-shadow:0 0 0 3px rgba(129,140,248,.08)}
+.send{position:absolute;right:5px;width:30px;height:30px;border-radius:var(--r-sm);border:none;background:transparent;color:var(--t3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all var(--fast)}
+.send:hover{color:var(--indigo);background:rgba(129,140,248,.1)}
+.mic{width:52px;height:52px;border-radius:50%;border:none;background:var(--grad);color:#fff;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:transform var(--fast),box-shadow var(--fast);box-shadow:0 0 40px rgba(129,140,248,.15)}
+.mic:hover{transform:scale(1.05);box-shadow:0 0 50px rgba(129,140,248,.25)}
+.mic:active{transform:scale(.95)}
+.mic.rec{background:var(--grad-rec);box-shadow:0 0 40px rgba(251,113,133,.2);animation:mp 1.5s infinite}
+.mic.rec .mic-i{display:none}.mic.rec .stop-i{display:block}
+.mic-inner{position:relative;z-index:2;display:flex;align-items:center;justify-content:center}
+.stop-i{display:none}
+.ring{position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(129,140,248,.3);opacity:0;pointer-events:none}
+.mic.rec .ring{animation:re 1.5s infinite;border-color:rgba(251,113,133,.3)}
+.ring2{animation-delay:.5s!important}
+@keyframes mp{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes re{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.6);opacity:0}}
+.intr{width:38px;height:38px;border-radius:50%;border:1px solid rgba(251,113,133,.3);background:rgba(251,113,133,.08);color:var(--rose);cursor:pointer;display:none;align-items:center;justify-content:center;flex-shrink:0;transition:all var(--fast)}
+.intr:hover{background:rgba(251,113,133,.15);border-color:rgba(251,113,133,.5)}
+.intr.vis{display:flex}
+
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:10px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.toast-tray{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 16px;border-radius:var(--r-md);background:var(--bg4);border:1px solid var(--border2);color:var(--t1);font-size:.78rem;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:toastIn .3s ease;max-width:320px}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:600px){.app{max-width:100%}.msg{max-width:92%}.chips{gap:4px}}
+</style>
+</head>
+<body>
+<div class="ambient">
+    <div class="g-orb g1"></div><div class="g-orb g2"></div><div class="g-orb g3"></div>
+    <div class="grid-ov"></div>
+</div>
+<main class="app">
+    <div class="top">
+        <div class="logo">Nova<span>Voice</span></div>
+        <div style="font-size:.65rem;color:var(--t3);font-weight:500">Gemini Live · Real-Time</div>
+        <div class="conn-dot" id="connDot" title="Connection status"></div>
+    </div>
+    <div class="api-row" id="apiRow">
+        <label>API Key</label>
+        <input class="api-input" id="apiKey" type="password" placeholder="Paste your Gemini API key...">
+    </div>
+    <div class="script-row">
+        <button class="script-btn active" data-script="demo_booking">📅 Demo Booking</button>
+        <button class="script-btn" data-script="support">🎧 Support</button>
+        <button class="script-btn" data-script="general">🤖 General</button>
+        <button class="sys-toggle" id="sysToggle">⚙ System Prompt</button>
+    </div>
+    <div class="sys-editor" id="sysEditor">
+        <textarea id="sysPrompt">You are a professional AI calling assistant for a SaaS company called NovaAI.
+Your job is to help users book product demos, check availability, and answer questions.
+Be warm, concise, and professional. Keep responses under 3 sentences.
+Always confirm the user's name and preferred time before booking.
+Do NOT use markdown, emojis, or special characters — your output is spoken aloud.</textarea>
+    </div>
+    <div class="chat" id="chat">
+        <div class="welcome" id="welcome">
+            <div class="w-orb"></div>
+            <h2>Ready to Talk</h2>
+            <p>Speak live with Gemini — native voice-to-voice, zero server, zero latency overhead.</p>
+            <div class="chips">
+                <span class="chip">🎙️ Native Voice I/O</span>
+                <span class="chip">🧠 Conversation Memory</span>
+                <span class="chip">📅 Function Calling</span>
+                <span class="chip">⚡ Real-Time Streaming</span>
+                <span class="chip">✋ Barge-In Interrupt</span>
+            </div>
+        </div>
+    </div>
+    <div class="ctrl">
+        <div class="wave-wrap" id="waveWrap"><canvas id="wave" width="500" height="36"></canvas></div>
+        <div class="pill" id="pill"><div class="pulse"></div><span id="pillLabel">Ready</span></div>
+        <div class="row">
+            <div class="ti-wrap">
+                <input class="ti" id="textIn" placeholder="Type a message..." autocomplete="off">
+                <button class="send" id="sendBtn" title="Send">
+                    <svg width="16" height="16" viewBox="0 0 18 18" fill="none"><path d="M16.5 1.5L8.25 9.75M16.5 1.5l-5.25 15-3-6.75L1.5 6.75l15-5.25z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+            <button class="mic" id="micBtn" aria-label="Toggle microphone">
+                <div class="mic-inner">
+                    <svg class="mic-i" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" fill="currentColor"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg class="stop-i" width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+                </div>
+                <div class="ring"></div><div class="ring ring2"></div>
+            </button>
+            <button class="intr" id="intrBtn" title="Stop" aria-label="Interrupt">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+    </div>
+</main>
+<div class="toast-tray" id="toasts"></div>
+
+<script>
+/**
+ * NovaVoice — Real-Time Voice AI Agent (Single File)
+ * ====================================================
+ * Architecture: Browser mic → PCM → Gemini Live WebSocket → PCM audio out → Speaker
+ * Native voice-to-voice. No STT/TTS intermediary. No backend server.
+ */
+
+// ─── DOM ──────────────────
+const $ = id => document.getElementById(id);
+const chat = $('chat'), welcome = $('welcome'), pill = $('pill'), pillLabel = $('pillLabel');
+const micBtn = $('micBtn'), intrBtn = $('intrBtn'), textIn = $('textIn'), sendBtn = $('sendBtn');
+const apiKeyInput = $('apiKey'), connDot = $('connDot');
+const waveWrap = $('waveWrap'), waveCanvas = $('wave');
+const sysToggle = $('sysToggle'), sysEditor = $('sysEditor'), sysPrompt = $('sysPrompt');
+const toasts = $('toasts');
+
+// ─── State ────────────────
+let ws = null, isConnected = false, setupComplete = false;
+let isRecording = false, isSpeaking = false;
+let micStream = null, audioContext = null, analyser = null, scriptNode = null, animFrame = null;
+let playbackCtx = null, nextPlayTime = 0;
+let streamingBubble = null, streamingText = '';
+let conversationHistory = [];
+let currentScript = 'demo_booking';
+
+// ─── Call Scripts ─────────
+const SCRIPTS = {
+    demo_booking: `You are a professional AI calling assistant for NovaAI.\nHelp users book product demos and check availability.\nBe warm, concise, professional. Under 3 sentences.\nConfirm name and time before booking.\nDo NOT use markdown or emojis — output is spoken aloud.`,
+    support: `You are a warm customer support agent for NovaAI.\nHelp troubleshoot issues and answer product questions.\nBe patient and professional. Under 3 sentences.\nDo NOT use markdown or emojis — output is spoken aloud.`,
+    general: `You are Nova, a helpful conversational AI voice assistant.\nEngage naturally. Remember conversation context.\nKeep answers concise and human-like.\nDo NOT use markdown or emojis — output is spoken aloud.`
+};
+
+// ─── Tools for Function Calling ─────
+const TOOLS = [{ functionDeclarations: [{
+    name: 'book_demo',
+    description: 'Book a product demo for a user',
+    parameters: { type: 'OBJECT', properties: {
+        name: { type: 'STRING', description: "User's full name" },
+        date: { type: 'STRING', description: 'Preferred date (YYYY-MM-DD)' },
+        time: { type: 'STRING', description: 'Preferred time (HH:MM)' }
+    }, required: ['name', 'date', 'time'] }
+}, {
+    name: 'check_availability',
+    description: 'Check if a date is available for demo booking',
+    parameters: { type: 'OBJECT', properties: {
+        date: { type: 'STRING', description: 'Date to check (YYYY-MM-DD)' }
+    }, required: ['date'] }
+}]}];
+
+function executeTool(name, args) {
+    if (name === 'book_demo') return { status: 'success', message: `Demo booked for ${args.name} on ${args.date} at ${args.time}. Calendar invite sent.` };
+    if (name === 'check_availability') {
+        const avail = Math.random() > 0.3;
+        return avail ? { status: 'available', slots: ['10:00','14:00','16:00'] } : { status: 'unavailable', message: 'Fully booked. Try next business day.' };
+    }
+    return { error: 'Unknown function' };
+}
+
+// ─── Audio Playback (PCM from Gemini) ─────
+function initPlayback() {
+    if (playbackCtx) return;
+    playbackCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    nextPlayTime = 0;
+}
+
+function playPCMAudio(base64Data) {
+    if (!playbackCtx) initPlayback();
+    
+    const raw = atob(base64Data);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    
+    // Convert Int16 LE to Float32
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+    
+    const buffer = playbackCtx.createBuffer(1, float32.length, 24000);
+    buffer.getChannelData(0).set(float32);
+    
+    const source = playbackCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(playbackCtx.destination);
+    
+    const now = playbackCtx.currentTime;
+    const startTime = Math.max(now, nextPlayTime);
+    source.start(startTime);
+    nextPlayTime = startTime + buffer.duration;
+    
+    if (!isSpeaking) {
+        isSpeaking = true;
+        document.body.classList.add('speaking');
+        intrBtn.classList.add('vis');
+        setStatus('speak', 'Speaking...');
+    }
+    
+    source.onended = () => {
+        if (playbackCtx && playbackCtx.currentTime >= nextPlayTime - 0.05) {
+            isSpeaking = false;
+            document.body.classList.remove('speaking');
+            intrBtn.classList.remove('vis');
+            setStatus('', 'Ready');
+        }
+    };
+}
+
+function stopPlayback() {
+    if (playbackCtx) {
+        playbackCtx.close().catch(() => {});
+        playbackCtx = null;
+    }
+    nextPlayTime = 0;
+    isSpeaking = false;
+    document.body.classList.remove('speaking');
+    intrBtn.classList.remove('vis');
+}
+
+// ─── Gemini Live WebSocket ──────────
+function connectGemini() {
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) { toast('⚠️ Enter your Gemini API key'); return; }
+    if (ws) { ws.close(); ws = null; }
+    setupComplete = false;
+
+    const MODEL = 'gemini-3.1-flash-live-preview';
+    const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${apiKey}`;
+    
+    setStatus('', 'Connecting...');
+    connDot.className = 'conn-dot';
+    ws = new WebSocket(url);
+
+    ws.onopen = () => {
+        console.log('✅ WS connected');
+        const setup = {
+            setup: {
+                model: `models/${MODEL}`,
+                generationConfig: {
+                    responseModalities: ['AUDIO'],
+                    temperature: 0.7,
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: 'Kore' }
+                        }
+                    }
+                },
+                systemInstruction: {
+                    parts: [{ text: sysPrompt.value }]
+                },
+                tools: TOOLS,
+                inputAudioTranscription: {},
+                outputAudioTranscription: {}
+            }
+        };
+        console.log('📤 Sending setup for model:', MODEL);
+        ws.send(JSON.stringify(setup));
+    };
+
+    ws.onmessage = async (event) => {
+        let data;
+        try {
+            if (event.data instanceof Blob) {
+                data = JSON.parse(await event.data.text());
+            } else {
+                data = JSON.parse(event.data);
+            }
+        } catch (e) { console.error('Parse error:', e); return; }
+
+        // Setup complete
+        if (data.setupComplete) {
+            setupComplete = true;
+            isConnected = true;
+            connDot.className = 'conn-dot on';
+            setStatus('', 'Connected');
+            addSystem('🟢 Connected to Gemini Live. Click mic to start talking!');
+            console.log('✅ Setup complete');
+            return;
+        }
+
+        // Server content
+        if (data.serverContent) {
+            const sc = data.serverContent;
+
+            // Audio from model
+            if (sc.modelTurn?.parts) {
+                for (const part of sc.modelTurn.parts) {
+                    if (part.inlineData?.data) {
+                        playPCMAudio(part.inlineData.data);
+                    }
+                    if (part.text) {
+                        streamingText += part.text;
+                        if (!streamingBubble) streamingBubble = addAIMessage('', true);
+                        streamingBubble.querySelector('.bbl').textContent = streamingText;
+                        scrollToBottom();
+                    }
+                }
+            }
+
+            // Input transcription (what the user said)
+            if (sc.inputTranscription?.text) {
+                const t = sc.inputTranscription.text;
+                console.log('🎤 User:', t);
+                if (sc.inputTranscription.finished) {
+                    addUserMessage(t);
+                    conversationHistory.push({ role: 'user', text: t });
+                }
+            }
+
+            // Output transcription (what the AI said)
+            if (sc.outputTranscription?.text) {
+                const t = sc.outputTranscription.text;
+                streamingText += t;
+                if (!streamingBubble) streamingBubble = addAIMessage('', true);
+                streamingBubble.querySelector('.bbl').textContent = streamingText;
+                scrollToBottom();
+            }
+
+            // Interrupted
+            if (sc.interrupted) {
+                console.log('⚡ Interrupted');
+                stopPlayback();
+                if (streamingBubble) streamingBubble.querySelector('.bbl').classList.remove('streaming-cursor');
+                if (streamingText) conversationHistory.push({ role: 'assistant', text: streamingText });
+                streamingText = ''; streamingBubble = null;
+            }
+
+            // Turn complete
+            if (sc.turnComplete) {
+                if (streamingBubble) streamingBubble.querySelector('.bbl').classList.remove('streaming-cursor');
+                if (streamingText) conversationHistory.push({ role: 'assistant', text: streamingText });
+                streamingText = ''; streamingBubble = null;
+            }
+        }
+
+        // Tool call
+        if (data.toolCall) {
+            const responses = [];
+            for (const fc of (data.toolCall.functionCalls || [])) {
+                addToolCard(fc.name, fc.args || {});
+                toast(`🔧 ${fc.name}`);
+                const result = executeTool(fc.name, fc.args || {});
+                responses.push({ name: fc.name, id: fc.id, response: { result } });
+            }
+            if (ws?.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+            }
+        }
+    };
+
+    ws.onerror = (e) => {
+        console.error('❌ WS error:', e);
+        connDot.className = 'conn-dot err';
+        setStatus('', 'Error');
+        toast('⚠️ Connection error — check API key');
+    };
+
+    ws.onclose = (e) => {
+        console.log('WS closed:', e.code, e.reason);
+        isConnected = false; setupComplete = false;
+        connDot.className = 'conn-dot';
+        setStatus('', 'Disconnected');
+        if (e.code !== 1000 && e.code !== 1005) {
+            setTimeout(() => { if (!isConnected && apiKeyInput.value.trim()) connectGemini(); }, 3000);
+        }
+    };
+}
+
+// ─── Mic Recording & Streaming ──────
+async function startRecording() {
+    if (!isConnected || !setupComplete) { connectGemini(); toast('Connecting...'); return; }
+    if (isSpeaking) stopPlayback();
+
+    try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true, noiseSuppression: true }
+        });
+
+        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+        const source = audioContext.createMediaStreamSource(micStream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+
+        // ScriptProcessor to capture raw PCM and stream to Gemini
+        scriptNode = audioContext.createScriptProcessor(4096, 1, 1);
+        source.connect(scriptNode);
+        scriptNode.connect(audioContext.destination); // Required for processing
+
+        scriptNode.onaudioprocess = (e) => {
+            if (!isRecording || !ws || ws.readyState !== WebSocket.OPEN) return;
+            const float32 = e.inputBuffer.getChannelData(0);
+            // Convert Float32 to Int16
+            const int16 = new Int16Array(float32.length);
+            for (let i = 0; i < float32.length; i++) {
+                const s = Math.max(-1, Math.min(1, float32[i]));
+                int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            // Base64 encode
+            const bytes = new Uint8Array(int16.buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            const b64 = btoa(binary);
+
+            ws.send(JSON.stringify({
+                realtimeInput: { audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } }
+            }));
+        };
+
+        isRecording = true;
+        micBtn.classList.add('rec');
+        document.body.classList.add('recording');
+        waveWrap.classList.add('on');
+        setStatus('rec', 'Listening...');
+        hideWelcome();
+        initPlayback();
+        drawWaveform();
+
+    } catch (e) {
+        console.error('Mic error:', e);
+        toast('⚠️ Mic access denied');
+    }
+}
+
+function stopRecording() {
+    if (scriptNode) { scriptNode.disconnect(); scriptNode = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (audioContext) { audioContext.close().catch(() => {}); audioContext = null; }
+    if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+
+    isRecording = false;
+    micBtn.classList.remove('rec');
+    document.body.classList.remove('recording');
+    waveWrap.classList.remove('on');
+    if (!isSpeaking) setStatus('', 'Ready');
+}
+
+// Send text via clientContent (for typed messages)
+function sendTextToGemini(text) {
+    if (!ws || ws.readyState !== WebSocket.OPEN || !setupComplete) {
+        toast('⚠️ Not connected'); connectGemini(); return;
+    }
+    hideWelcome();
+    addUserMessage(text);
+    conversationHistory.push({ role: 'user', text });
+    
+    ws.send(JSON.stringify({
+        clientContent: {
+            turns: [{ role: 'user', parts: [{ text }] }],
+            turnComplete: true
+        }
+    }));
+    setStatus('think', 'Thinking...');
+}
+
+// ─── Waveform Visualizer ──────
+function drawWaveform() {
+    if (!analyser || !isRecording) return;
+    const ctx = waveCanvas.getContext('2d');
+    const bufLen = analyser.frequencyBinCount;
+    const data = new Uint8Array(bufLen);
+    function draw() {
+        if (!isRecording) return;
+        animFrame = requestAnimationFrame(draw);
+        analyser.getByteFrequencyData(data);
+        const w = waveCanvas.width, h = waveCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const bw = (w / bufLen) * 2;
+        let x = 0;
+        for (let i = 0; i < bufLen; i++) {
+            const v = data[i] / 255;
+            const bh = v * h * 0.85;
+            ctx.fillStyle = `hsla(${240 + (i/bufLen)*120},${70+v*30}%,${50+v*20}%,${0.5+v*0.5})`;
+            ctx.beginPath();
+            ctx.roundRect(x, (h-bh)/2, bw-1, Math.max(bh,2), 2);
+            ctx.fill();
+            x += bw;
+        }
+    }
+    draw();
+}
+
+// ─── UI Helpers ──────
+function addUserMessage(text) {
+    removeTyping();
+    const el = document.createElement('div');
+    el.className = 'msg user';
+    el.innerHTML = `<div class="av">🧑</div><div class="mc"><div class="meta"><span class="role">You</span><span class="time">${timeNow()}</span></div><div class="bbl">${esc(text)}</div></div>`;
+    chat.appendChild(el); scrollToBottom();
+}
+function addAIMessage(text, streaming = false) {
+    removeTyping();
+    const el = document.createElement('div');
+    el.className = 'msg ai';
+    el.innerHTML = `<div class="av">🤖</div><div class="mc"><div class="meta"><span class="role">Nova</span><span class="time">${timeNow()}</span></div><div class="bbl${streaming?' streaming-cursor':''}">${esc(text)}</div></div>`;
+    chat.appendChild(el); scrollToBottom(); return el;
+}
+function addSystem(text) {
+    const el = document.createElement('div');
+    el.className = 'msg sys';
+    el.innerHTML = `<div class="mc"><div class="bbl">${text}</div></div>`;
+    chat.appendChild(el); scrollToBottom();
+}
+function addToolCard(name, args) {
+    const el = document.createElement('div');
+    el.className = 'tool-card';
+    el.innerHTML = `<div class="tool-icon">🔧</div><div><div class="tool-name">${esc(name)}</div><div class="tool-args">${esc(JSON.stringify(args))}</div></div>`;
+    chat.appendChild(el); scrollToBottom();
+}
+function showTyping() { removeTyping(); const el = document.createElement('div'); el.className='typing'; el.id='typing'; el.innerHTML=`<div class="av" style="background:rgba(129,140,248,.12);border:1px solid rgba(129,140,248,.2)">🤖</div><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`; chat.appendChild(el); scrollToBottom(); }
+function removeTyping() { const el = $('typing'); if (el) el.remove(); }
+function hideWelcome() { welcome.classList.add('hidden'); }
+function scrollToBottom() { requestAnimationFrame(() => chat.scrollTop = chat.scrollHeight); }
+function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+function timeNow() { return new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }); }
+function setStatus(s, label) { pill.className = `pill ${s==='rec'?'rec':s==='think'?'think':s==='speak'?'speak':''}`; pillLabel.textContent = label; }
+function toast(text) { const el = document.createElement('div'); el.className='toast'; el.textContent=text; toasts.appendChild(el); setTimeout(()=>el.remove(), 4000); }
+
+// ─── Events ──────
+micBtn.addEventListener('click', () => { if (!isRecording) startRecording(); else stopRecording(); });
+intrBtn.addEventListener('click', () => { stopPlayback(); addSystem('⏹ Interrupted'); setStatus('', 'Ready'); });
+
+textIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } });
+sendBtn.addEventListener('click', doSend);
+function doSend() { const t = textIn.value.trim(); if (!t) return; textIn.value = ''; if (isSpeaking) stopPlayback(); sendTextToGemini(t); }
+
+document.addEventListener('keydown', e => {
+    if ([textIn, sysPrompt, apiKeyInput].includes(document.activeElement)) return;
+    if (e.code === 'Space' && !e.repeat) { e.preventDefault(); micBtn.click(); }
+    if (e.code === 'Escape' && isSpeaking) { stopPlayback(); addSystem('⏹ Interrupted'); }
+});
+
+document.querySelectorAll('.script-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.script-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentScript = btn.dataset.script;
+        sysPrompt.value = SCRIPTS[currentScript];
+        if (isConnected) { addSystem(`Switched to ${btn.textContent.trim()}`); connectGemini(); }
+    });
+});
+
+sysToggle.addEventListener('click', () => { sysEditor.classList.toggle('visible'); sysToggle.classList.toggle('open'); });
+apiKeyInput.addEventListener('change', () => { if (apiKeyInput.value.trim()) connectGemini(); });
+
+// ─── Init ──────
+window.addEventListener('load', () => {
+    sysPrompt.value = SCRIPTS[currentScript];
+    if (apiKeyInput.value.trim()) setTimeout(connectGemini, 500);
+});
+</script>
+</body>
+</html>
