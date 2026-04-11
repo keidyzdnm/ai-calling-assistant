@@ -17,7 +17,7 @@
 
 ## 📖 Overview
 
-**NovaVoice** is a real-time voice AI assistant that lets you have natural, spoken conversations with Google's Gemini AI — directly in your browser.
+**AI Calling Assistant** is a real-time voice AI assistant that lets you have natural, spoken conversations with Google's Gemini AI — directly in your browser.
 
 **How it works:** You speak into your microphone → your voice streams live to Gemini → Gemini responds with voice in real-time → you hear it instantly. No waiting, no delays.
 
@@ -125,8 +125,8 @@ You need:
 ### Step 2: Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/novavoice-realtime-agent.git
-cd novavoice-realtime-agent
+git clone https://github.com/coder-irwin/ai-calling-assistant.git
+cd ai-calling-assistant
 ```
 
 ### Step 3: Set Up Environment Variables
@@ -173,7 +173,7 @@ http://127.0.0.1:8000/index.html
 ## 📁 Folder Structure
 
 ```
-novavoice-realtime-agent/
+ai-calling-assistant/
 │
 ├── index.html              # 🎯 MAIN APP — Single-file voice agent (Gemini Live API)
 │
