@@ -1,7 +1,7 @@
 <p align="center">
-  <h1 align="center">🎙️ NovaVoice — Real-Time Voice AI Agent</h1>
+  <h1 align="center">📞 AI Calling Assistant — Real-Time Voice AI Agent</h1>
   <p align="center">
-    A production-grade, real-time voice AI agent powered by the <strong>Gemini Live API</strong>.<br>
+    A production-grade, real-time voice AI calling assistant powered by the <strong>Gemini Live API</strong>.<br>
     Native voice-to-voice • Zero backend • Function calling • Interrupt handling
   </p>
 </p>
